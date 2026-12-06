@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>アドベントカレンダー</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overflow-x: hidden; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: #16283f; color: #f5f0e6; min-height: 100vh;
+    padding: 16px 12px 40px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 14px; }
+  h1 { font-size: 1.7rem; letter-spacing: .04em; color: #ffd98a; }
+  .subtitle { color: #c8d6e5; font-size: .92rem; margin-top: 4px; }
+  .status {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    margin: 14px 0;
+  }
+  .chip {
+    background: #22385a; border: 1px solid #3c5a85; border-radius: 999px;
+    padding: 6px 14px; font-size: .9rem;
+  }
+  .chip strong { color: #ffd98a; }
+  .notice {
+    background: #3a2f16; border: 1px solid #8a6d2f; color: #ffe1a3;
+    border-radius: 10px; padding: 10px 14px; font-size: .9rem;
+    margin: 0 auto 14px; max-width: 640px; text-align: center; display: none;
+  }
+  .notice.show { display: block; }
+  .preview-banner {
+    background: #6b1f2a; border: 1px solid #c0506a; color: #ffd7de;
+    border-radius: 10px; padding: 8px 14px; font-size: .9rem;
+    margin: 0 auto 14px; max-width: 640px; text-align: center; display: none;
+  }
+  .preview-banner.show { display: block; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 16px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid #3c5a85;
+    background: #22385a; color: #f5f0e6; padding: 8px 14px; font-size: .9rem;
+  }
+  button:hover { background: #2b4a75; }
+  button.active { background: #8a2f3d; border-color: #c0506a; color: #fff; }
+  button.primary { background: #8a2f3d; border-color: #c0506a; }
+  .grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+  }
+  @media (max-width: 560px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+  @media (max-width: 380px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  .door {
+    position: relative; aspect-ratio: 1 / 1.08; border: none; padding: 0;
+    background: transparent; perspective: 500px; width: 100%;
+  }
+  .door-inner {
+    position: absolute; inset: 0; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: linear-gradient(145deg, #2e5d43, #1e4230);
+    border: 2px solid #c9a227; color: #fff;
+    transition: transform .45s ease, background .3s;
+    transform-origin: left center;
+  }
+  .door .num { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+  .door .kind { font-size: .62rem; color: #ffd98a; letter-spacing: .05em; }
+  .door.locked .door-inner { background: linear-gradient(145deg, #33465e, #243447); border-color: #5a718c; color: #93a7bd; }
+  .door.locked .kind { color: #7e93ab; }
+  .door.opened .door-inner {
+    background: linear-gradient(145deg, #8a2f3d, #5f1f2a); border-color: #ffd98a;
+  }
+  .door.opening .door-inner { animation: doorSwing .5s ease; }
+  @keyframes doorSwing {
+    0% { transform: rotateY(0deg); }
+    45% { transform: rotateY(-72deg); }
+    100% { transform: rotateY(0deg); }
+  }
+  .door .mark { font-size: .7rem; color: #ffd98a; min-height: 1em; }
+  section.panel {
+    background: #1e324f; border: 1px solid #3c5a85; border-radius: 12px;
+    padding: 16px; margin-top: 20px;
+  }
+  section.panel h2 { font-size: 1.05rem; color: #ffd98a; margin-bottom: 10px; }
+  section.panel p.help { font-size: .85rem; color: #c8d6e5; margin-bottom: 10px; }
+  label { display: block; font-size: .85rem; color: #c8d6e5; margin: 8px 0 4px; }
+  select, input[type="text"], textarea {
+    width: 100%; font: inherit; color: #16283f; background: #fdfaf2;
+    border: 1px solid #3c5a85; border-radius: 8px; padding: 8px 10px;
+  }
+  textarea { min-height: 90px; resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(5, 12, 22, .72);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: #fdfaf2; color: #2b2b2b; border-radius: 14px; max-width: 480px; width: 100%;
+    padding: 22px 20px; animation: pop .35s ease; max-height: 86vh; overflow-y: auto;
+  }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal .day { color: #8a2f3d; font-weight: 700; font-size: .85rem; letter-spacing: .06em; }
+  .modal h3 { font-size: 1.25rem; margin: 6px 0 10px; color: #1e4230; }
+  .modal .type { display: inline-block; background: #2e5d43; color: #fff; font-size: .72rem;
+    border-radius: 999px; padding: 2px 10px; margin-bottom: 10px; }
+  .modal p.body { line-height: 1.75; white-space: pre-wrap; }
+  .modal .answer { margin-top: 12px; background: #fdf0d0; border-radius: 8px; padding: 10px 12px;
+    line-height: 1.7; display: none; }
+  .modal .answer.show { display: block; }
+  .modal .row button { background: #2e5d43; border-color: #2e5d43; color: #fff; }
+  .modal .row button.ghost { background: transparent; color: #2e5d43; }
+  footer { text-align: center; color: #7e93ab; font-size: .8rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>アドベントカレンダー</h1>
+    <p class="subtitle">12月1日から25日まで、毎日ひとつ扉を開けよう</p>
+  </header>
+
+  <div class="status">
+    <span class="chip" id="todayChip">今日: -</span>
+    <span class="chip" id="countdownChip">クリスマスまで <strong>-</strong></span>
+    <span class="chip">開けた扉 <strong id="openedCount">0</strong> / 25</span>
+  </div>
+
+  <div class="notice" id="offSeasonNotice">今は12月ではないので、通常モードでは扉は開けません。下の「プレビューモード」をオンにすると、全部の扉を開けて中身を確認できます。</div>
+  <div class="preview-banner" id="previewBanner">プレビューモード中：日付に関係なく全部の扉を開けられます（通常モードとは別表示です）</div>
+
+  <div class="controls">
+    <button id="previewToggle" type="button">プレビューモード: オフ</button>
+    <button id="scrollEdit" type="button">中身を編集する</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <section class="panel" id="editPanel">
+    <h2>中身の編集</h2>
+    <p class="help">日を選んでタイトルとメッセージを書き換えると、このブラウザに保存されます（localStorage）。JSONで書き出し／読み込みもできるので、バックアップや別の端末への移行にも使えます。</p>
+    <label for="editDay">編集する日</label>
+    <select id="editDay"></select>
+    <label for="editTitle">タイトル</label>
+    <input type="text" id="editTitle" maxlength="60">
+    <label for="editBody">メッセージ</label>
+    <textarea id="editBody" maxlength="1000"></textarea>
+    <div class="row">
+      <button type="button" class="primary" id="saveEdit">この日を保存</button>
+      <button type="button" id="resetDay">この日をプリセットに戻す</button>
+      <button type="button" id="exportBtn">JSONを書き出す</button>
+      <button type="button" id="importBtn">JSONを読み込む</button>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+      <button type="button" id="resetAll">編集を全部リセット</button>
+      <button type="button" id="resetOpened">開封状態をリセット</button>
+    </div>
+    <p class="help" id="editMsg" style="margin-top:10px"></p>
+  </section>
+
+  <footer>アドベントカレンダー - 単一HTMLで動く静的ツール（外部通信なし）</footer>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <div class="day" id="modalDay"></div>
+    <h3 id="modalTitle"></h3>
+    <span class="type" id="modalType"></span>
+    <p class="body" id="modalBody"></p>
+    <div class="answer" id="modalAnswer"></div>
+    <div class="row">
+      <button type="button" id="answerBtn" style="display:none">答えを見る</button>
+      <button type="button" class="ghost" id="closeModal">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// LOGIC-START
+const PRESETS = [
+  { day: 1,  type: 'メッセージ', title: 'カレンダーの始まり', body: '今日から25日間、小さな扉を開ける日々が始まります。温かい飲み物を用意して、最初の扉を開けた自分をねぎらってください。' },
+  { day: 2,  type: '豆知識', title: 'アドベントの豆知識', body: 'アドベントカレンダーは19世紀のドイツで始まったとされます。最初はチョークで線を引いて数えるなど、家庭ごとに工夫された手作りのものだったそうです。' },
+  { day: 3,  type: 'クイズ', title: 'ミニクイズ：冬の星座', body: '冬の夜空でひときわ明るく輝く、オリオン座の左下にある星の名前は？', answer: 'シリウスです。全天でいちばん明るい恒星として知られています。' },
+  { day: 4,  type: 'ことば', title: '今日のことば', body: '「寒さは、温かさのありがたさを教えてくれる。」当たり前の温かさに気づける日でありますように。' },
+  { day: 5,  type: 'チャレンジ', title: '小さなチャレンジ', body: '今日は誰か一人に、短くていいので感謝の言葉を伝えてみましょう。直接でも、メッセージでも大丈夫です。' },
+  { day: 6,  type: 'メッセージ', title: 'くつ下の日', body: 'ヨーロッパの一部では12月6日は聖ニコラウスの日。夜のうちに靴やくつ下へ小さな贈り物が入れられる習慣があります。今夜、自分のくつ下にも何か良いことが入りますように。' },
+  { day: 7,  type: '豆知識', title: '雪の豆知識', body: '雪の結晶は、どれも六角形を基本にしています。ただし細かな形は気温や湿度で変わるため、まったく同じ形の結晶はほとんど見つからないと言われます。' },
+  { day: 8,  type: 'クイズ', title: 'ミニクイズ：数えてみよう', body: '12月1日からクリスマス当日まで、カレンダーの扉は全部で何個でしょう？', answer: '25個です。このカレンダーの扉の数と一緒ですね。' },
+  { day: 9,  type: 'ことば', title: '今日のことば', body: '「急がなくていい。でも、止まらなくていい。」冬の歩幅で、一歩ずつ進みましょう。' },
+  { day: 10, type: 'チャレンジ', title: '小さなチャレンジ', body: '今日は部屋の一角だけ、10分だけ片づけてみましょう。終わったら、きれいになった場所で少し休憩を。' },
+  { day: 11, type: 'メッセージ', title: '折り返しが見えてきた', body: 'カレンダーも半分近くまで来ました。ここまで開けてきた扉の分だけ、12月を味わえています。残りも自分のペースでどうぞ。' },
+  { day: 12, type: '豆知識', title: 'ろうそくの豆知識', body: 'アドベントの期間には、4本のろうそくに週ごとに1本ずつ火を灯す「アドベントクランツ」という習慣があります。火が増えるごとに、クリスマスが近づく実感が湧いてきます。' },
+  { day: 13, type: 'クイズ', title: 'ミニクイズ：北の国から', body: 'トナカイはオスもメスも角を持つ、珍しいシカの仲間です。では、冬でも角が残っていることが多いのはオスとメス、どちらでしょう？', answer: 'メスです。オスは秋から冬にかけて角が落ちるため、冬に角があるトナカイは多くがメスだと言われます。' },
+  { day: 14, type: 'ことば', title: '今日のことば', body: '「明かりは小さいほど、暗い場所ではよく見える。」あなたの小さな工夫も、誰かの助けになっているかもしれません。' },
+  { day: 15, type: 'チャレンジ', title: '小さなチャレンジ', body: '今日は今年のうちに一度だけでも、懐かしい歌や音楽を1曲聴いてみましょう。思い出がよみがえるかもしれません。' },
+  { day: 16, type: 'メッセージ', title: 'あと9日', body: 'クリスマスまであと少し。あわただしくなりがちな時期ですが、温かい食事と睡眠はしっかり確保してくださいね。' },
+  { day: 17, type: '豆知識', title: 'もみの木の豆知識', body: 'クリスマスツリーによく使われるもみの木は、冬でも葉を落とさない常緑樹。厳しい冬でも緑を保つ姿が、希望の象徴とされてきました。' },
+  { day: 18, type: 'クイズ', title: 'ミニクイズ：色の話', body: 'クリスマスの色といえば赤と緑。もうひとつ、星や光を表すものとしてよく組み合わされる色は？', answer: '金色（ゴールド）です。星の光やろうそくの輝きを表します。' },
+  { day: 19, type: 'ことば', title: '今日のことば', body: '「贈り物は、値段ではなく、選んだ時間ごと贈るもの。」誰かを思って選ぶ時間そのものが贈り物です。' },
+  { day: 20, type: 'チャレンジ', title: '小さなチャレンジ', body: '今日は今年一年で「よかったこと」を3つ、メモに書き出してみましょう。小さなことで十分です。' },
+  { day: 21, type: 'メッセージ', title: '冬至のころ', body: '一年でいちばん夜が長い時期です。長い夜は、静かに過ごすのに向いています。温かい飲み物と一緒に、今年をゆっくり振り返ってみてください。' },
+  { day: 22, type: '豆知識', title: 'ジンジャーの豆知識', body: '冬のお菓子でおなじみのジンジャーブレッド。生姜には体を温める働きがあるとされ、寒い季節の焼き菓子としてヨーロッパで広まりました。' },
+  { day: 23, type: 'クイズ', title: 'ミニクイズ：あと2日', body: 'クリスマスイブは12月24日。では、英語でクリスマスイブの前夜祭的な12月23日を指す、近年広まった言葉は？', answer: '「クリスマス・イブイブ」です。日本で広まった言い方で、イブの前日という意味です。' },
+  { day: 24, type: 'メッセージ', title: 'クリスマスイブ', body: 'いよいよイブになりました。今日まで扉を開けてきてくれてありがとうございます。今夜が穏やかで、温かい時間になりますように。' },
+  { day: 25, type: 'メッセージ', title: 'メリークリスマス', body: '最後の扉です。25日間、おつかれさまでした。今日という日が、あなたにとって良い一日になりますように。メリークリスマス。' }
+];
+
+function isUnlocked(day, date, preview) {
+  if (preview) return true;
+  if (!date || date.getMonth() !== 11) return false;
+  return day >= 1 && day <= 25 && day <= date.getDate();
+}
+
+function daysUntilChristmas(date) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  let target = new Date(date.getFullYear(), 11, 25);
+  if (start > target) target = new Date(date.getFullYear() + 1, 11, 25);
+  return Math.round((target - start) / 86400000);
+}
+
+function openedCount(opened) {
+  if (!Array.isArray(opened)) return 0;
+  return opened.filter(function (d) { return Number.isInteger(d) && d >= 1 && d <= 25; })
+    .filter(function (d, i, a) { return a.indexOf(d) === i; }).length;
+}
+
+function sanitizeCustom(data) {
+  const out = {};
+  if (!data || typeof data !== 'object') return out;
+  const days = (data.days && typeof data.days === 'object') ? data.days : data;
+  Object.keys(days).forEach(function (key) {
+    const day = Number(key);
+    if (!Number.isInteger(day) || day < 1 || day > 25) return;
+    const entry = days[key];
+    if (!entry || typeof entry !== 'object') return;
+    const title = typeof entry.title === 'string' ? entry.title.trim().slice(0, 60) : '';
+    const body = typeof entry.body === 'string' ? entry.body.trim().slice(0, 1000) : '';
+    if (!title && !body) return;
+    out[day] = { title: title, body: body };
+  });
+  return out;
+}
+
+function serializeExport(custom, opened) {
+  return JSON.stringify({
+    app: 'adventcalendar', version: 1,
+    days: sanitizeCustom({ days: custom || {} }),
+    opened: Array.isArray(opened) ? opened.filter(function (d) { return Number.isInteger(d) && d >= 1 && d <= 25; }) : []
+  }, null, 2);
+}
+
+function parseImport(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { throw new Error('JSONとして読み込めませんでした'); }
+  if (!data || typeof data !== 'object') throw new Error('データの形式が正しくありません');
+  if (data.app !== undefined && data.app !== 'adventcalendar') throw new Error('このツールのデータではありません');
+  return sanitizeCustom(data);
+}
+
+function effectiveContent(day, custom) {
+  const preset = PRESETS.find(function (p) { return p.day === day; });
+  if (!preset) return null;
+  const c = custom && custom[day];
+  if (!c) return { day: day, type: preset.type, title: preset.title, body: preset.body, answer: preset.answer || null, edited: false };
+  return {
+    day: day, type: preset.type,
+    title: c.title || preset.title,
+    body: c.body || preset.body,
+    answer: preset.answer || null, edited: true
+  };
+}
+// LOGIC-END
+
+const CUSTOM_KEY = 'adventcalendar.custom.v1';
+const OPENED_KEY = 'adventcalendar.opened.v1';
+
+function loadCustom() {
+  try { return sanitizeCustom(JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}')); }
+  catch (e) { return {}; }
+}
+function loadOpened() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OPENED_KEY) || 'null');
+    if (!raw || raw.year !== new Date().getFullYear() || !Array.isArray(raw.days)) return [];
+    return raw.days;
+  } catch (e) { return []; }
+}
+function saveOpened() {
+  localStorage.setItem(OPENED_KEY, JSON.stringify({ year: new Date().getFullYear(), days: opened }));
+}
+
+let custom = loadCustom();
+let opened = loadOpened();
+let preview = false;
+const now = new Date();
+
+const grid = document.getElementById('grid');
+const openedCountEl = document.getElementById('openedCount');
+document.getElementById('todayChip').textContent =
+  '今日: ' + now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日';
+const remain = daysUntilChristmas(now);
+document.getElementById('countdownChip').innerHTML = remain === 0
+  ? 'クリスマス当日です' : 'クリスマスまで あと <strong>' + remain + '日</strong>';
+if (now.getMonth() !== 11) document.getElementById('offSeasonNotice').classList.add('show');
+
+function render() {
+  grid.innerHTML = '';
+  const date = new Date();
+  for (let day = 1; day <= 25; day++) {
+    const content = effectiveContent(day, custom);
+    const unlocked = isUnlocked(day, date, preview);
+    const isOpened = opened.indexOf(day) !== -1;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'door' + (unlocked ? '' : ' locked') + (isOpened ? ' opened' : '');
+    btn.setAttribute('aria-label', day + '日の扉' + (unlocked ? '' : '（まだ開けられません）'));
+    const inner = document.createElement('div');
+    inner.className = 'door-inner';
+    inner.innerHTML = '<span class="num">' + day + '</span>' +
+      '<span class="kind">' + content.type + (content.edited ? '・編集済み' : '') + '</span>' +
+      '<span class="mark">' + (isOpened ? '開封済み' : (unlocked ? '開けられます' : 'ロック中')) + '</span>';
+    btn.appendChild(inner);
+    btn.addEventListener('click', function () { onDoor(day, btn); });
+    grid.appendChild(btn);
+  }
+  openedCountEl.textContent = openedCount(opened);
+}
+
+const modalBg = document.getElementById('modalBg');
+function onDoor(day, btn) {
+  const date = new Date();
+  if (!isUnlocked(day, date, preview)) {
+    alert(preview ? '' : (date.getMonth() !== 11
+      ? '今は12月ではないので開けられません。プレビューモードで確認できます。'
+      : day + '日の扉は ' + day + '日になってから開けられます。'));
+    return;
+  }
+  btn.classList.add('opening');
+  setTimeout(function () { btn.classList.remove('opening'); }, 550);
+  if (opened.indexOf(day) === -1) { opened.push(day); saveOpened(); }
+  const content = effectiveContent(day, custom);
+  document.getElementById('modalDay').textContent = '12月' + day + '日';
+  document.getElementById('modalTitle').textContent = content.title;
+  document.getElementById('modalType').textContent = content.type;
+  document.getElementById('modalBody').textContent = content.body;
+  const answerEl = document.getElementById('modalAnswer');
+  const answerBtn = document.getElementById('answerBtn');
+  answerEl.classList.remove('show');
+  answerEl.textContent = content.answer || '';
+  answerBtn.style.display = content.answer ? '' : 'none';
+  answerBtn.onclick = function () { answerEl.classList.add('show'); };
+  modalBg.classList.add('show');
+  render();
+}
+document.getElementById('closeModal').addEventListener('click', function () { modalBg.classList.remove('show'); });
+modalBg.addEventListener('click', function (e) { if (e.target === modalBg) modalBg.classList.remove('show'); });
+
+const previewToggle = document.getElementById('previewToggle');
+previewToggle.addEventListener('click', function () {
+  preview = !preview;
+  previewToggle.textContent = 'プレビューモード: ' + (preview ? 'オン' : 'オフ');
+  previewToggle.classList.toggle('active', preview);
+  document.getElementById('previewBanner').classList.toggle('show', preview);
+  render();
+});
+document.getElementById('scrollEdit').addEventListener('click', function () {
+  document.getElementById('editPanel').scrollIntoView({ behavior: 'smooth' });
+});
+
+// 編集機能
+const editDay = document.getElementById('editDay');
+const editTitle = document.getElementById('editTitle');
+const editBody = document.getElementById('editBody');
+const editMsg = document.getElementById('editMsg');
+for (let d = 1; d <= 25; d++) {
+  const opt = document.createElement('option');
+  opt.value = d; opt.textContent = '12月' + d + '日';
+  editDay.appendChild(opt);
+}
+function fillEditor() {
+  const day = Number(editDay.value);
+  const content = effectiveContent(day, custom);
+  editTitle.value = content.title;
+  editBody.value = content.body;
+}
+editDay.addEventListener('change', fillEditor);
+document.getElementById('saveEdit').addEventListener('click', function () {
+  const day = Number(editDay.value);
+  custom[day] = { title: editTitle.value.trim(), body: editBody.value.trim() };
+  custom = sanitizeCustom({ days: custom });
+  localStorage.setItem(CUSTOM_KEY, JSON.stringify({ days: custom }));
+  editMsg.textContent = day + '日の内容を保存しました。';
+  render();
+});
+document.getElementById('resetDay').addEventListener('click', function () {
+  const day = Number(editDay.value);
+  delete custom[day];
+  localStorage.setItem(CUSTOM_KEY, JSON.stringify({ days: custom }));
+  editMsg.textContent = day + '日をプリセットに戻しました。';
+  fillEditor(); render();
+});
+document.getElementById('resetAll').addEventListener('click', function () {
+  custom = {};
+  localStorage.removeItem(CUSTOM_KEY);
+  editMsg.textContent = '編集を全部リセットしました。';
+  fillEditor(); render();
+});
+document.getElementById('resetOpened').addEventListener('click', function () {
+  opened = []; saveOpened();
+  editMsg.textContent = '開封状態をリセットしました。';
+  render();
+});
+document.getElementById('exportBtn').addEventListener('click', function () {
+  const blob = new Blob([serializeExport(custom, opened)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'adventcalendar-data.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+const importFile = document.getElementById('importFile');
+document.getElementById('importBtn').addEventListener('click', function () { importFile.click(); });
+importFile.addEventListener('change', function () {
+  const file = importFile.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function () {
+    try {
+      custom = parseImport(String(reader.result));
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify({ days: custom }));
+      editMsg.textContent = 'JSONを読み込みました。';
+      fillEditor(); render();
+    } catch (e) {
+      editMsg.textContent = '読み込みに失敗しました: ' + e.message;
+    }
+    importFile.value = '';
+  };
+  reader.readAsText(file);
+});
+
+fillEditor();
+render();
+</script>
+</body>
+</html>
